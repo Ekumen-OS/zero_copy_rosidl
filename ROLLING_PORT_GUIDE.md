@@ -163,6 +163,11 @@ verified; native loans on other RMWs are not integrated by this port.
 
 Additional constraints and behavior to account for:
 
+- A region loan rejected as belonging to another endpoint remains valid. Once
+  accepted for publication or service send, a constraint violation or failed
+  middleware write consumes it. Native sends report consumption through the
+  loan pointer (null means consumed), independently of the return code. Do not
+  retry a send merely because it returned an error.
 - In C++, querying backing storage through a const region view (including a
   subscription callback) returns read-only bytes, even if the descriptor is
   copied. The descriptor does not extend the loan's lifetime.
