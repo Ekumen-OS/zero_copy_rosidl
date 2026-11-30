@@ -176,10 +176,9 @@ Additional constraints and behavior to account for:
   cannot loan, the high-level adapter recreates it using ordinary type
   support. Errors during creation, capability querying, conversion, or loan
   operations are surfaced.
-- Copy fallback preserves type-specific constraints and checks converted
-  messages. It is not an unlimited escape hatch: blanket constraints are not
-  supported, and invalid data is reported/dropped according to the client
-  library path.
+- Copy subscriptions check the ordinary message before constructing a region
+  view. On a constraint violation C++ logs and drops the sample; Python raises
+  `ValueError`. Neither invokes the callback. Blanket constraints remain unsupported.
 - Python generation is opt-in with
   `ROSIDL_GENERATOR_PY_REGION_VIEWS=ON`. Generated view modules and the
   extended `rclpy` bridge must be built together; the bridge rejects

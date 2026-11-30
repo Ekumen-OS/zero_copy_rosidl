@@ -49,7 +49,7 @@ def test_old_bridge_capsule_is_rejected(node):
     create_capsule = ctypes.pythonapi.PyCapsule_New
     create_capsule.restype = ctypes.py_object
     create_capsule.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p]
-    name = b'rosidl_runtime_cpython.MessageTypeBridge'
+    name = b'rosidl_runtime_cpython.MessageTypeBridge.v2'
     capsule = create_capsule(1, name, None)
 
     class OldView:
@@ -401,12 +401,16 @@ def test_subscription_baseline(node, monkeypatch, copy):
     deadline = time.monotonic() + 4
     expected_error = ValueError if copy else _rclpy.RCLError
     expected_message = 'exceeds constraints' if copy else 'failed to cast'
+    before = _region_fixture.views_created()
     with pytest.raises(expected_error, match=expected_message):
         while time.monotonic() < deadline:
             rclpy.spin_once(node, timeout_sec=0.05)
+    assert _region_fixture.views_created() == before
     while not received and time.monotonic() < deadline:
         rclpy.spin_once(node, timeout_sec=0.05)
     assert received == ['ok']
+    if copy:
+        assert _region_fixture.views_created() == before + 1
 
 
 def test_cpp_to_python(node):

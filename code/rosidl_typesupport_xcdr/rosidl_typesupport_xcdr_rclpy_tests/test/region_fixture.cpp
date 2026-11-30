@@ -42,7 +42,7 @@ struct MessageView
   bool read_only;
 };
 
-const auto bridge = rosidl_runtime_cpython::make_message_type_bridge<View>(
+const auto generated_bridge = rosidl_runtime_cpython::make_message_type_bridge<View>(
   []() {return rosidl_typesupport_cpp::get_message_type_support_handle<View>();},
   [](void * message, std::shared_ptr<State> state, bool read_only) -> PyObject * {
     return py::cast(MessageView{
@@ -58,6 +58,17 @@ const auto bridge = rosidl_runtime_cpython::make_message_type_bridge<View>(
 
 PYBIND11_MODULE(_region_fixture, module)
 {
+  static size_t views_created = 0;
+  static const auto bridge = [] {
+      auto counted = generated_bridge;
+      counted.create_view = [] {
+          ++views_created;
+          return generated_bridge.create_view();
+        };
+      return counted;
+    }();
+  module.def("views_created", [] {return views_created;});
+
   py::class_<Constraints>(module, "Constraints", py::module_local())
   .def(py::init<>())
   .def_property(
