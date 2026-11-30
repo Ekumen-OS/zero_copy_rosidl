@@ -1600,7 +1600,8 @@ get_backing_storage_@(msg_typename)(const void * message_ptr)
 @[if is_region_view]@
   try {
     auto block = msg->backing_storage();
-    region.location.address = block.data();
+    // The C loan-correlation descriptor has no const address type.
+    region.location.address = const_cast<void *>(block.data());
     region.size = block.size();
     region.location.attributes = block.attributes();
   } catch (const std::logic_error & error) {
@@ -1637,16 +1638,15 @@ compute_serialized_size_@(msg_typename)(
 
   // Fast path: external storage already knows the size.
 @[if is_region_view]@
-  rosidl_runtime_cpp::MemoryRegion<void> block;
   try {
-    block = msg.backing_storage();
+    auto block = msg.backing_storage();
+    if (block.data()) {
+      *size = block.size();
+      return RCUTILS_RET_OK;
+    }
   } catch (const std::logic_error & error) {
     RCUTILS_SET_ERROR_MSG(error.what());
     return RCUTILS_RET_ERROR;
-  }
-  if (block.data()) {
-    *size = block.size();
-    return RCUTILS_RET_OK;
   }
 @[else]@
   if (msg._external_storage.has_value()) {

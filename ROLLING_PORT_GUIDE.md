@@ -163,6 +163,9 @@ verified; native loans on other RMWs are not integrated by this port.
 
 Additional constraints and behavior to account for:
 
+- In C++, querying backing storage through a const region view (including a
+  subscription callback) returns read-only bytes, even if the descriptor is
+  copied. The descriptor does not extend the loan's lifetime.
 - Context-aware endpoint creation is not automatically retried after a real
   creation error. If a successfully created endpoint later reports that it
   cannot loan, the high-level adapter recreates it using ordinary type
