@@ -269,8 +269,9 @@ Rolling port considerations, verified against the pinned Fast DDS source:
   failure state and return the DDS loan on failure.
 - A writer loan retains the full allocated payload length after in-place
   compaction: the pinned Fast DDS writer forwards the loaned payload without
-  updating its length. Mixed ordinary/view tests pass, but shortened samples
-  still transmit the zero-initialized trailing allocation.
+  updating its length. Topic and service writers clear the unused suffix after
+  compaction so shortened samples do not transmit stale field data. They still
+  transmit the full reservation.
 - The region-loan capability flag changes the shared XCDR callback table.
   Old generated tables are not ABI-compatible with the new backend; rebuild
   all producers and consumers together. A versioned capability mechanism is
