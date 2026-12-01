@@ -320,8 +320,9 @@ TEST_F(RegionRclcpp, nonloaning_endpoint_uses_copy)
 
 TEST_F(RegionRclcpp, native_endpoints_report_loan_capability)
 {
-  if (std::string(rmw_get_implementation_identifier()) != "rmw_fastrtps_cpp") {
-    GTEST_SKIP() << "Fast DDS region loans are required";
+  const std::string backend = rmw_get_implementation_identifier();
+  if (backend != "rmw_fastrtps_cpp" && backend != "rmw_zenoh_cpp") {
+    GTEST_SKIP() << "Requires a native region implementation";
   }
   const char * previous = nullptr;
   ASSERT_EQ(nullptr, rcutils_get_env("ROS_DISABLE_LOANED_MESSAGES", &previous));
@@ -332,16 +333,29 @@ TEST_F(RegionRclcpp, native_endpoints_report_loan_capability)
   ASSERT_TRUE(rcutils_set_env("ROS_DISABLE_LOANED_MESSAGES", "0"));
   Constraints limits;
   auto publisher = node->create_publisher<View>("loan_capability", 10, limits);
+  bool received = false;
   auto subscription = node->create_subscription<View>(
-    "loan_capability", 10, [](const View &) {}, limits);
-  EXPECT_TRUE(publisher->can_loan_messages());
-  EXPECT_TRUE(subscription->can_loan_messages());
+    "loan_capability", 10, [&](const View & msg) {
+      EXPECT_FALSE(msg.owns_storage());
+      EXPECT_EQ("short", msg.name().view());
+      received = true;
+    }, limits);
+  ASSERT_TRUE(publisher->can_loan_messages());
+  ASSERT_TRUE(subscription->can_loan_messages());
+  wait_for_subscribers(publisher, 1);
+  auto loan = publisher->borrow_loaned_message();
+  EXPECT_FALSE(loan.get().owns_storage());
+  loan.get().name() = "short";
+  publisher->publish(std::move(loan));
+  EXPECT_FALSE(loan.is_valid());
+  spin_until([&]() {return received;});
 }
 
 TEST_F(RegionRclcpp, unbounded_publisher_copies_to_ordinary_peer)
 {
-  if (std::string(rmw_get_implementation_identifier()) != "rmw_fastrtps_cpp") {
-    GTEST_SKIP() << "Fast DDS is required to exercise type capability detection";
+  const std::string backend = rmw_get_implementation_identifier();
+  if (backend != "rmw_fastrtps_cpp" && backend != "rmw_zenoh_cpp") {
+    GTEST_SKIP() << "Requires writer bound capability detection";
   }
   using Unbounded = rosidl_typesupport_xcdr_cpp_tests::msg::UnboundedMessage;
   using UnboundedView = rosidl_typesupport_xcdr_cpp_tests::msg::views::RegionUnboundedMessage;

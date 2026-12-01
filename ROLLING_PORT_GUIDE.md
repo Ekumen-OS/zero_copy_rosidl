@@ -18,7 +18,8 @@ and data interpretation, see the [benchmark runbook](code/constrained_pubsub_ben
 - ROSIDL type support describes the XCDR layout. `xcdr_buffers` provides the
   layout and serialization helpers used by that implementation.
 - Context-aware RCL/RMW APIs carry endpoint constraints and support topic and
-  service loans. Fast DDS implements the native XCDR loan path.
+  service loans. Fast DDS implements native topic and service loans; Zenoh
+  implements CPU-backed topic loans.
 - `rclcpp` and `rclpy` topic region APIs, and the C++ region service wrappers,
   select an ordinary-message copy path when a native loan is unavailable.
 - Ordinary ROS message APIs and serialization remain available. Native
@@ -46,6 +47,7 @@ flowchart TD
   RCL --> RMWD["rmw_implementation"]
   RMWD --> RMW["rmw optional loan contract"]
   RMW --> FAST["rmw_fastrtps_cpp"]
+  RMW --> ZENOH["rmw_zenoh_cpp<br/>CPU topic loans"]
 
   IDL["ROS IDL"] --> GEN["rosidl generators<br/>C / C++ / optional Python views"]
   GEN --> VIEW["Generated views + plain conversions"]
@@ -56,6 +58,7 @@ flowchart TD
   XCPP -. operation table .-> XCC["rosidl_typesupport_xcdr_c"]
   XCC --> RMW
   XCPP --> FAST
+  XCPP --> ZENOH
   FAST --> DDS["Fast DDS loaned storage<br/>and transport"]
 ```
 
@@ -134,7 +137,7 @@ not transparent adapters, and can report that loans are unsupported.
 
 | Local endpoint | Peer | Expected path and compatibility |
 | --- | --- | --- |
-| Region publisher or subscriber, Fast DDS, supported type/context | Ordinary ROS publisher or subscriber with the same ROS type | Native XCDRv1 loan path is intended to interoperate with the ordinary wire representation. |
+| Region publisher or subscriber, Fast DDS or Zenoh, supported type/context | Ordinary peer on the same middleware with the same ROS type | Native XCDRv1 loan path interoperates with the ordinary wire representation. This does not bridge DDS and Zenoh. |
 | Region publisher or subscriber with no usable native loan capability | Ordinary ROS endpoint with the same ROS type | High-level C++/Python topic APIs and C++ region services use ordinary-message conversion and normal type support. |
 | Ordinary ROS endpoint | Ordinary ROS endpoint | Existing message and serialization path; region support is not required. |
 | Region endpoint with unsupported middleware or unsupported type/context | Ordinary ROS peer | Copy fallback is selected where the high-level adapter exists; the RMW implementation does not need to implement native loans. |
@@ -145,7 +148,12 @@ Fast DDS native support is specifically XCDRv1. A lack of a protocol entry
 point, unsupported type/context, or endpoint capability selects fallback for
 the high-level APIs. A positive capability query is not a promise against
 subsequent ordinary runtime errors. The Cyclone DDS fallback path has been
-verified; native loans on other RMWs are not integrated by this port.
+verified. Zenoh uses the same XCDRv1 layout for unkeyed CPU topic loans:
+the publisher transfers the compacted byte buffer to Zenoh, and the subscriber
+keeps the received payload alive until loan return. Zenoh coalesces fragmented
+payloads before exposing them as a single region. This is not a guarantee of
+shared-memory delivery or of zero copies inside Zenoh. Zenoh services use the
+existing high-level copy fallback.
 
 ## Core components and quirks
 
@@ -156,7 +164,8 @@ verified; native loans on other RMWs are not integrated by this port.
 | `rosidl_typesupport_xcdr_*` | Generated per-type layout operations and the C type-support operation table. | This is an implementation-specific XCDR policy, not a standardized REP-0157 type-support contract. |
 | `xcdr_buffers` | XCDR layout, reading/writing and compaction over message regions. | The port uses XCDRv1 and existing ROS wire encoding. Wide strings expose a UTF-16 logical API while retaining the existing 32-bit wire representation. |
 | `rmw` and `rmw_implementation` | Optional protocol/type/endpoint capability queries and dispatch. | Missing optional support is unavailable; invalid inputs and real errors remain errors. |
-| `rmw_fastrtps_cpp` | Fast DDS loan and XCDR integration for topic and service roles. | Writer storage needs finite effective bounds. Other RMWs currently use the copy path rather than this native implementation. |
+| `rmw_fastrtps_cpp` | Fast DDS loan and XCDR integration for topic and service roles. | Writer storage needs finite effective bounds. |
+| `rmw_zenoh_cpp` | CPU topic loans on the ordinary Zenoh topic key. | Bounded writers only; no native service loans or device buffers. |
 | `rclcpp` | Region publisher/subscription APIs and polled C++ region client/service wrappers. | Region subscriptions do not support intra-process communication. Region services are explicitly polled and are not registered with an executor. |
 | `rclpy` | Python region publisher/subscription bindings and generated-view bridge over the C++ XCDR view support. | There is no separate CPython XCDR type-support package. Python region service/action views are not implemented. Generated Python views must be built with the option enabled for relevant interfaces and nested dependencies. |
 | Benchmark | Copy and constrained-loan comparison cases plus CSV analysis/report generation. | Rolling supports three cases, not the five Jazzy cases; its available copy baseline does not isolate the effect of loans from the serialization backend. |

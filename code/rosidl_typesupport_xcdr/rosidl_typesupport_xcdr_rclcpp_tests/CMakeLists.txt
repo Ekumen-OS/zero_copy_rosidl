@@ -22,6 +22,12 @@ if(BUILD_TESTING)
     target_link_libraries(test_region_rclcpp
       rclcpp::rclcpp
       rosidl_typesupport_xcdr_cpp_tests::rosidl_typesupport_xcdr_cpp_tests__rosidl_typesupport_cpp)
+    find_package(rmw_zenoh_cpp QUIET)
+    if(rmw_zenoh_cpp_FOUND)
+      ament_add_gtest_test(test_region_rclcpp TEST_NAME test_region_zenoh
+        ENV RMW_IMPLEMENTATION=rmw_zenoh_cpp ROS_DISABLE_LOANED_MESSAGES=0
+        ZENOH_ROUTER_CHECK_ATTEMPTS=-1 "ZENOH_CONFIG_OVERRIDE=connect/endpoints=[]")
+    endif()
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
       add_library(no_endpoint_loans SHARED test/no_endpoint_loans.c)
       target_link_libraries(no_endpoint_loans rcl::rcl)
