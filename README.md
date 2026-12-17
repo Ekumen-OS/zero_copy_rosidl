@@ -102,6 +102,10 @@ stock workspaces for comparisons. The mount replaces the image's `src/`, so
 run `./src/import.sh` at least once (first time, from `~/ws`) to populate the
 pinned sources; dependencies are installed when the image is built.
 
+CI builds the required images separately on each GitHub-hosted runner.
+Benchmark results from these shared runners are indicative only, not a
+substitute for measurements on a controlled host.
+
 ### Native
 
 The commands assume ROS 2 Jazzy on the host and the repository checked out

@@ -18,24 +18,8 @@ concurrency:
 env:
   ROS_DOMAIN_ID: 90
 jobs:
-  build:
-    runs-on: self-hosted
-
-    steps:
-    - name: Checkout repository
-      uses: actions/checkout@v6
-
-    - name: Build base ROS
-      run: |
-        ./docker/run.sh --build --service base_ros_environ -- true
-
-    - name: Build patched ROS
-      run: |
-        ./docker/run.sh --build --service patched_ros_environ -- true
-
   test:
-    runs-on: self-hosted
-    needs: build
+    runs-on: ubuntu-24.04
 
     steps:
     - name: Checkout repository
@@ -43,12 +27,11 @@ jobs:
 
     - name: Test ROS
       run: |
-        ./docker/run.sh -s patched_ros_environ -- \
+        ./docker/run.sh --build -s patched_ros_environ -- \
           colcon test --merge-install --event-handlers=console_cohesion+
 
   ros2_performance_benchmark:
-    runs-on: self-hosted
-    needs: build
+    runs-on: ubuntu-24.04
 
     steps:
     - name: Checkout repository
@@ -58,7 +41,7 @@ jobs:
       id: baseline
       run: |
         mkdir -p ./data/benchmark_results
-        ./docker/run.sh -s base_ros_environ -- \
+        ./docker/run.sh --build -s base_ros_environ -- \
             ros2 run performance_test perf_test -c rclcpp-single-threaded-executor \
               -m Array1k -t test_topic -s 1 -p 1 --max-runtime 30 \
               -l ../data/benchmark_results/base_results.json
@@ -70,7 +53,7 @@ jobs:
       id: patched
       run: |
         mkdir -p ./data/benchmark_results
-        ./docker/run.sh -s patched_ros_environ -- \
+        ./docker/run.sh --build -s patched_ros_environ -- \
           ros2 run performance_test perf_test -c rclcpp-single-threaded-executor \
             -m Array1k -t test_topic -s 1 -p 1 --max-runtime 30 \
             -l ../data/benchmark_results/patched_results.json
@@ -102,8 +85,7 @@ jobs:
           })
 
   performance_test_benchmark:
-    runs-on: self-hosted
-    needs: build
+    runs-on: ubuntu-24.04
 
     steps:
     - name: Checkout repository
@@ -113,7 +95,7 @@ jobs:
       id: baseline
       run: |
         mkdir -p ./data/benchmark_results
-        ./docker/run.sh -s base_ros_environ -- bash -c '
+        ./docker/run.sh --build -s base_ros_environ -- bash -c '
           cd $USER_WS/install/lib/irobot_benchmark &&
           ros2 run irobot_benchmark irobot_benchmark topology/sierra_nevada.json &&
           cat sierra_nevada_log/latency_total.txt > ~/data/benchmark_results/base_results.txt'
@@ -125,7 +107,7 @@ jobs:
       id: patched
       run: |
         mkdir -p ./data/benchmark_results
-        ./docker/run.sh -s patched_ros_environ -- bash -c '
+        ./docker/run.sh --build -s patched_ros_environ -- bash -c '
           cd $USER_WS/install/lib/irobot_benchmark &&
           ros2 run irobot_benchmark irobot_benchmark topology/sierra_nevada.json &&
           cat sierra_nevada_log/latency_total.txt > ~/data/benchmark_results/patched_results.txt'
